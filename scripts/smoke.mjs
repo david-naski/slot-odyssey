@@ -64,7 +64,10 @@ const waitState = async (want, timeoutMs, label) => {
   problems.push(`${label}: expected ${list.join("|")}, got ${s} after ${timeoutMs}ms`);
   return s;
 };
-const tap = () => page.mouse.click(800, 420);
+const tap = () => {
+  const v = page.viewportSize();
+  return page.mouse.click(v.width / 2, v.height * 0.47);
+};
 /** Plays out whatever round is running (taps through the free-spins popups) until Idle. */
 const settle = async (label, timeoutMs = 240000) => {
   const t0 = Date.now();
@@ -142,8 +145,17 @@ before = await ctx("g.ctx.displayBalance");
 await play("BigWin");
 const bw = await waitState(["roundWin", "idle", "fsIntro"], 60000, "big win");
 if (bw === "roundWin") {
+  const odd = await ctx("g.ctx.response.roundWin / g.ctx.bet");
   await sleep(2800);
   await shot("07-big-win.png");
+  if (odd >= 20) {
+    await sleep(odd >= 40 ? 4000 : 1200);
+    await shot("07b-big-win-tier2.png");
+  }
+  if (odd >= 40) {
+    await sleep(5600);
+    await shot("07c-big-win-tier3.png");
+  }
   await tap();
   await sleep(600);
   await shot("08-big-win-skipped.png");
@@ -155,7 +167,7 @@ log("big win", JSON.stringify(await ctx("({win: g.ctx.response.roundWin, odd: g.
 before = await ctx("g.ctx.displayBalance");
 await play("FreeSpins");
 await waitState("fsIntro", 120000, "fs intro");
-await sleep(1200);
+await sleep(2500);
 await shot("09-fs-intro.png");
 const fsInfo = await ctx("({spins: g.ctx.freeSpins.spins, n: g.ctx.freeSpins.spinsList.length})");
 await tap();
@@ -163,7 +175,9 @@ await waitState("fsSpin", 10000, "fs spin");
 await sleep(2200);
 await shot("10-free-spin.png");
 await waitState("fsOutro", 300000, "fs outro");
-await sleep(3800);
+await sleep(1300);
+await shot("11a-fs-outro-in.png");
+await sleep(2500);
 await shot("11-fs-outro.png");
 await settle("free spins");
 await balanceCheck("free spins", before, await ctx("g.ctx.bet"));
@@ -251,6 +265,23 @@ await waitState("tumble", 10000, "portrait tumble");
 await sleep(1400);
 await shot("16-portrait-cascade.png");
 await settle("portrait cascade");
+await play("BigWin");
+if ((await waitState(["roundWin", "idle", "fsIntro"], 60000, "portrait big win")) === "roundWin") {
+  await sleep(2800);
+  await shot("17-portrait-big-win.png");
+  await page.mouse.click(240, 480);
+}
+await settle("portrait big win");
+await play("FreeSpins");
+await waitState("fsIntro", 120000, "portrait fs intro");
+await sleep(2500);
+await shot("18-portrait-fs-intro.png");
+await page.mouse.click(240, 480);
+await waitState("fsOutro", 300000, "portrait fs outro");
+await sleep(3800);
+await shot("19-portrait-fs-outro.png");
+await page.mouse.click(240, 480);
+await settle("portrait free spins");
 
 await browser.close();
 console.log(`\n${problems.length} problem(s)`);

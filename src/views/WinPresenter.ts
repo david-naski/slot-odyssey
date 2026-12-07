@@ -24,8 +24,8 @@ import WinTitles, { type TitleTier } from "./WinTitles";
 
 const FONT_SMALL = 30;
 const FONT_BIG = 40;
-const TITLE_Y = -40;
-const LABEL_Y_TITLED = 190;
+const TITLE_Y = -90;
+const LABEL_Y_TITLED = 255;
 const COINS_Y = 150;
 const HOLD_S = 1.5;
 const HOLD_SMALL_S = 1;

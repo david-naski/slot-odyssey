@@ -31,6 +31,11 @@ const SPINE_RIGS = {
   wild: "wild",
   scatter: "scatter",
   multiplier: "multiplier",
+  win_big: "win_big",
+  win_mega: "win_mega",
+  win_epic: "win_epic",
+  total_win: "total_win",
+  bonus_intro: "bonus_intro",
 } as const;
 export type SpineKey = keyof typeof SPINE_RIGS;
 

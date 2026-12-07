@@ -46,7 +46,7 @@ URL params: `?engine=<url>`, `?playerId=`, `?gameId=`, `?cheats=1`. Dev hook: `w
 ```
 panel/   PanelView (landFirst / showWins / cascade / showScatters, caption) · ReelView (dropOut, dropIn, remove, spawnWild,
          settle, reveal; rows sorted so lower rows cover upper overshoot) · SymbolView (Spine rig per id) · ReelFrame
-views/   MultiplierShieldView (Spine `multiplier`) · WinPresenter + WinTitles (generic tiers) · CoinParticles · BonusPopups ·
+views/   MultiplierShieldView (Spine `multiplier`) · WinPresenter + WinTitles (generic tiers) · CoinParticles · BonusPopups (Spine `bonus_intro`, `total_win`) ·
          FreeSpinsCounterView · LogoView · BackgroundView · FxLayer
 game/    GameContext · playDrops · states/*
 ```
@@ -58,8 +58,13 @@ mask reaches a quarter cell above the window for helmets and masts.
 States own subscriptions and timers; `if (this.exited) return` after every await; views present, states decide; gsap
 for every delay (no setTimeout); never strand the flow (RoundState safety net).
 
-## Placeholders (until art T3 round 9 / animator T6)
-- Win titles BIG / SUPER / MEGA: gold text in `views/WinTitles.ts` (same calls the Spine `wins` rig will take).
-- Free-spins intro card: the scatter tile (`CARD_FS`); TOTAL WIN title: gold text (`BonusPopups.ts`).
+Win titles / popups (T6): one skeleton per tier, client tier big/super/mega → `win_big` / `win_mega` / `win_epic`
+(`<a>WinShow/Loop/Hide`, upgrade = old Hide + new Show; `TOP_LABEL` in WinTitles.ts picks the `epic` or `super` skin).
+`total_win`: amount in slot `amount`, count-up from event `ready`. `bonus_intro`: text in slots `text_body` / `text_count`,
+drapes on bones `side_l` / `side_r` (moved to the screen edges; off screen in portrait). `ready` events have a gsap
+fallback and hides resolve on `complete` or a timer, so a lagging rig never strands a state.
+
+## Placeholders (no art yet)
 - Mystery cell: a code-made marble slab with "?" (`MYSTERY`); bonus backdrop: a dusk grade of background 4.
+- Intro screen card: the scatter tile (`CARD_FS`); FS counter: code-drawn; no anticipation effect.
 - Sounds: the kit's Gannicus set.

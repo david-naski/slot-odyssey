@@ -1,59 +1,73 @@
 /**
- * WinTitles — the BIG / SUPER / MEGA title chain of the win celebration.
+ * WinTitles — the BIG / SUPER / MEGA title chain of the win celebration, on the
+ * animator's three Spine rigs (one skeleton per tier, see the T6 handoff):
  *
- * PLACEHOLDER: the title art is still being made (art T3 round 9, animator T6).
- * Until then the titles are gold text with rays, driven with the same calls the
- * Spine version will take (Gannicus `wins` rig: `<tier>WinShow / Loop / Hide`):
- * when the rig arrives, implement these three methods on it — WinPresenter does
- * not change.
+ *   client tier  big → win_big · super → win_mega · mega → win_epic
+ *
+ * Each rig plays `<a>WinShow` → `<a>WinLoop` (loop) → `<a>WinHide`; an upgrade
+ * crossfades (old Hide + new Show at the same moment). The title sound plays on
+ * the rig's `hit` event.
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { FONTS } from "../assets/assets";
+import type { Spine } from "@esotericsoftware/spine-pixi-v8";
+import { createSpine, type SpineKey } from "../assets/assets";
 import { audio } from "../audio/AudioManager";
 import { SFX } from "../audio/sounds";
 
 export type TitleTier = "big" | "super" | "mega";
-const TEXT: Record<TitleTier, string> = { big: "BIG WIN", super: "SUPER WIN", mega: "MEGA WIN" };
-const COLOR: Record<TitleTier, number> = { big: 0xffd76a, super: 0xffb43c, mega: 0xff8a2a };
+
+/** The top tier's word: "epic" (default skin) or "super" — the user's open call (art r9 q1). */
+const TOP_LABEL: "epic" | "super" = "epic";
+
+const RIG: Record<TitleTier, { key: SpineKey; anim: string }> = {
+  big: { key: "win_big", anim: "big" },
+  super: { key: "win_mega", anim: "mega" },
+  mega: { key: "win_epic", anim: "epic" },
+};
 /** When each later title takes over, as a share of the count-up. */
 const AT: Record<TitleTier, number> = { big: 0, super: 0.35, mega: 0.65 };
+const SHOW_S = 1.2;
+/** Rig units → title container units (the 1600-unit medallion canvas). */
+const RIG_SCALE = 0.5;
 
-/** Rotating light rays (code-drawn), shared with the bonus popups. */
-export function buildRays(color = 0xffe2a0): PIXI.Graphics {
-  const g = new PIXI.Graphics();
-  const n = 16;
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2;
-    const a1 = a0 + Math.PI / n / 1.4;
-    g.moveTo(0, 0).lineTo(Math.cos(a0) * 900, Math.sin(a0) * 900).lineTo(Math.cos(a1) * 900, Math.sin(a1) * 900).closePath();
-  }
-  return g.fill({ color, alpha: 0.16 });
+/** Plays `name` once and calls `done` on its completion, or after its duration + 1 s if the rig lags (never strands the flow). */
+export function playOnce(spine: Spine, name: string, done: () => void): gsap.core.Tween {
+  const entry = spine.state.setAnimation(0, name, false);
+  const d = spine.skeleton.data.findAnimation(name)?.duration ?? 0.4;
+  const timer = gsap.delayedCall(d + 1, () => fire());
+  let fired = false;
+  const fire = (): void => {
+    if (fired) return;
+    fired = true;
+    timer.kill();
+    done();
+  };
+  entry.listener = { complete: () => timer.isActive() && fire() };
+  return timer;
 }
 
 export default class WinTitles extends PIXI.Container {
-  private readonly rays = buildRays();
-  private readonly text: PIXI.Text;
+  private readonly rigs = {} as Record<TitleTier, Spine>;
+  private readonly hiding = new Map<TitleTier, gsap.core.Tween>();
   private chain: gsap.core.Timeline | null = null;
-  private spin: gsap.core.Tween | null = null;
   private current: TitleTier | null = null;
   private final: TitleTier = "big";
 
   constructor() {
     super();
-    this.text = new PIXI.Text({
-      text: "",
-      style: {
-        fontFamily: FONTS.text,
-        fontSize: 150,
-        fill: 0xffd76a,
-        stroke: { color: 0x4a2a06, width: 16, join: "round" },
-        dropShadow: { color: 0x000000, alpha: 0.55, blur: 10, distance: 8, angle: Math.PI / 2 },
-        letterSpacing: 6,
-      },
-    });
-    this.text.anchor.set(0.5);
-    this.addChild(this.rays, this.text);
+    for (const t of ["big", "super", "mega"] as TitleTier[]) {
+      const s = createSpine(RIG[t].key);
+      s.scale.set(RIG_SCALE);
+      s.visible = false;
+      s.state.addListener({ event: (_e, ev) => ev.data.name === "hit" && audio.play(t === "big" ? SFX.swordHit : SFX.swordBattle) });
+      this.rigs[t] = s;
+      this.addChild(s);
+    }
+    if (TOP_LABEL === "super") {
+      this.rigs.mega.skeleton.setSkinByName("super");
+      this.rigs.mega.skeleton.setSlotsToSetupPose();
+    }
     this.visible = false;
   }
 
@@ -62,52 +76,74 @@ export default class WinTitles extends PIXI.Container {
     this.stop();
     this.final = final;
     this.visible = true;
-    this.alpha = 1;
     const tiers: TitleTier[] = final === "big" ? ["big"] : final === "super" ? ["big", "super"] : ["big", "super", "mega"];
     this.chain = gsap.timeline();
     for (const t of tiers) this.chain.call(() => this.showTier(t), [], AT[t] * countS);
-    this.spin = gsap.to(this.rays, { angle: "+=360", duration: 14, ease: "none", repeat: -1 });
   }
 
-  /** Skip: straight to the final title. */
+  /** Skip: straight to the final title, its show already played. */
   jumpToFinal(): void {
     this.chain?.kill();
     this.chain = null;
-    if (this.current !== this.final) this.showTier(this.final);
+    if (this.current === this.final) return;
+    this.showTier(this.final);
+    const track = this.rigs[this.final].state.getCurrent(0);
+    if (track) track.trackTime = SHOW_S;
   }
 
   hide(): Promise<void> {
     this.chain?.kill();
     this.chain = null;
-    return new Promise((resolve) =>
-      gsap.to(this, {
-        alpha: 0,
-        duration: 0.4,
-        onComplete: () => {
-          this.stop();
-          resolve();
-        },
-      }),
-    );
+    const t = this.current;
+    if (!t) {
+      this.stop();
+      return Promise.resolve();
+    }
+    this.current = null;
+    return new Promise((resolve) => {
+      this.hideTier(t, () => {
+        this.stop();
+        resolve();
+      });
+    });
   }
 
   private showTier(t: TitleTier): void {
+    if (this.current) this.hideTier(this.current);
     this.current = t;
-    this.text.text = TEXT[t];
-    this.text.style.fill = COLOR[t];
-    gsap.killTweensOf(this.text.scale);
-    gsap.fromTo(this.text.scale, { x: 0.2, y: 0.2 }, { x: 1, y: 1, duration: 0.55, ease: "back.out(2.2)" });
-    gsap.to(this.text.scale, { x: 1.05, y: 1.05, duration: 0.8, ease: "sine.inOut", yoyo: true, repeat: -1, delay: 0.55 });
-    audio.play(t === "big" ? SFX.swordHit : SFX.swordBattle);
+    this.hiding.get(t)?.kill();
+    this.hiding.delete(t);
+    const s = this.rigs[t];
+    const a = RIG[t].anim;
+    s.visible = true;
+    this.setChildIndex(s, this.children.length - 1);
+    s.state.setAnimation(0, `${a}WinShow`, false);
+    s.state.addAnimation(0, `${a}WinLoop`, true, 0);
+    s.update(0);
+  }
+
+  private hideTier(t: TitleTier, done?: () => void): void {
+    const s = this.rigs[t];
+    this.hiding.get(t)?.kill();
+    this.hiding.set(
+      t,
+      playOnce(s, `${RIG[t].anim}WinHide`, () => {
+        this.hiding.delete(t);
+        s.visible = false;
+        done?.();
+      }),
+    );
   }
 
   private stop(): void {
     this.chain?.kill();
     this.chain = null;
-    this.spin?.kill();
-    this.spin = null;
-    gsap.killTweensOf(this.text.scale);
-    gsap.killTweensOf(this);
+    for (const tw of this.hiding.values()) tw.kill();
+    this.hiding.clear();
+    for (const s of Object.values(this.rigs)) {
+      s.state.clearTracks();
+      s.visible = false;
+    }
     this.current = null;
     this.visible = false;
   }

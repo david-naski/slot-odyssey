@@ -1,6 +1,6 @@
 /**
- * StateFsIntro — free spins were won (or bought): the ship card says how many
- * and how the multiplier works, waits for the tap (auto-continues under
+ * StateFsIntro — free spins were won (or bought): the bonus intro popup says how
+ * many and how the multiplier works, waits for the tap (auto-continues under
  * autoplay / turbo). → FsSpin.
  */
 import type { State } from "../StateMachine";
@@ -29,10 +29,8 @@ export default class StateFsIntro implements State {
     ctx.ui.setBonusMode(true);
     ctx.ui.setMode("spinning");
     await ctx.bonusIntro.show(
-      "CARD_FS",
-      `${fs.spins} FREE SPINS`,
-      `${fs.scatters} ships set sail for Ithaca.\n\nThe shield multiplier doubles with every winning cascade and NEVER resets during the free spins.\nEvery cascade leaves a Trojan Horse wild behind.`,
-      0xffd84a,
+      fs.spins,
+      "The shield multiplier doubles with every winning cascade and never resets during the free spins. Every cascade leaves a Trojan Horse wild behind.",
     );
     if (this.exited) return;
     await this.tap.wait(ctx.autoplay.active || ctx.turbo ? AUTO_CONTINUE_S : null);
