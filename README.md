@@ -26,3 +26,14 @@ math is the same like Sands of Ra
 ## Notes
 
 Use Gannicus game visual style but with Greek theme, ancient Greek, background can a a Greek island with a few buildings and temples. Main symbol is Odyssey like Gannicus . All symbols should have a square shape. High symbols should be characters  or weapons. Scatter should be a ship. low symbols are letter A, K , Q, J , 10 with greek style on stones. from scenario asset_Wmz8Up3HFkcTGdS7D3nw9zs3 this asset id style is nice too for art generation. First step generate symbols and panel, 5 options, and 3 options for the main game background then ill choose or ask for more.
+
+## Run
+
+```
+cd C:\Projects\engine && npm run dev          # engine on :3000 (game id "odyssey")
+cd C:\Projects\slot-odyssey && npm run dev    # client on :5174
+open http://localhost:5174/?engine=http://localhost:3000
+```
+
+`npm run verify:engine` (wire invariants against the engine), `npm run smoke` (headless walk with screenshots),
+`npm run art:theme` (rebuild the theme pack + Spine copies from the pipeline folder). See `CLAUDE.md`.

@@ -1,0 +1,38 @@
+{
+ "BG_MAIN": {
+  "file": "BG_MAIN.jpg",
+  "w": 1920,
+  "h": 900
+ },
+ "BG_BONUS": {
+  "file": "BG_BONUS.jpg",
+  "w": 1920,
+  "h": 900
+ },
+ "FRAME": {
+  "file": "FRAME.webp",
+  "w": 1400,
+  "h": 944,
+  "inner": [
+   85,
+   49,
+   1316,
+   870
+  ]
+ },
+ "LOGO": {
+  "file": "LOGO.webp",
+  "w": 1100,
+  "h": 641
+ },
+ "CARD_FS": {
+  "file": "CARD_FS.webp",
+  "w": 441,
+  "h": 534
+ },
+ "MYSTERY": {
+  "file": "MYSTERY.webp",
+  "w": 438,
+  "h": 487
+ }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "slot-odyssey",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Odyssey — 5x3 / 243-ways Ancient Greece cascade slot client (Pixi v8 + gsap + Spine): cascades with a wild per cascade, doubling shield multiplier, mystery symbols, free spins, golden bet, two bonus buys. Server-authoritative against the odyssey engine (single call).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "typecheck": "tsc -b",
+    "verify:engine": "node scripts/verify-engine.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "art:theme": "python scripts/art/build-theme.py",
+    "deploy": "npm run build && npx firebase-tools deploy --only hosting"
+  },
+  "dependencies": {
+    "@esotericsoftware/spine-pixi-v8": "4.2.119",
+    "@naskistudios/slot-kit": "github:david-naski/slot-kit#semver:^0.4.0",
+    "@pixi/sound": "^6.0.1",
+    "gsap": "^3.13.0",
+    "pixi.js": "^8.18.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "playwright-core": "^1.64.1",
+    "semantic-release": "^25.0.9",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^7.3.1"
+  }
+}

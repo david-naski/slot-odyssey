@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.preview/
+.firebase/
+_obsolete/
+*.local
+.DS_Store
+firebase-debug.log
+.tmp/
+smoke-shots/
