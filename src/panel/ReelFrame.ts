@@ -10,7 +10,7 @@
  * Both are centred on the grid centre.
  */
 import * as PIXI from "pixi.js";
-import { gradientTexture, theme, themeEntry } from "../assets/assets";
+import { gradientTexture, theme, themeEntry } from "../resources/assets";
 
 /** The frame art's window overlaps the grid by this much on each side (hides the well's edge). */
 const OVERLAP = 6;

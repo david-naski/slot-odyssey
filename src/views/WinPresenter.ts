@@ -13,9 +13,9 @@
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { FONTS } from "../assets/assets";
-import { audio, type SoundHandle } from "../audio/AudioManager";
-import { SFX } from "../audio/sounds";
+import { FONTS } from "../resources/assets";
+import { audio, type SoundHandle } from "../resources/AudioManager";
+import { SFX } from "../resources/sounds";
 import { fmtPlain } from "../util/format";
 import type { Layout } from "../util/Layout";
 import { wait } from "../util/timing";
@@ -25,6 +25,9 @@ import WinTitles, { type TitleTier } from "./WinTitles";
 const FONT_SMALL = 30;
 const FONT_BIG = 40;
 const TITLE_Y = -90;
+const WIN_SCALE = 1.3;
+/** Lifts the scaled title + amount so the amount clears the control bar. */
+const LIFT = -110;
 const LABEL_Y_TITLED = 255;
 const COINS_Y = 150;
 const HOLD_S = 1.5;
@@ -53,6 +56,8 @@ export default class WinPresenter extends PIXI.Container {
   private readonly titles = new WinTitles();
   private readonly amountBox = new PIXI.Container();
   private readonly amountText: PIXI.BitmapText;
+  /** A line under the amount, e.g. MAX WIN REACHED. */
+  private readonly noteText: PIXI.Text;
 
   private tier: WinTier = WinTier.Static;
   private prize = 0;
@@ -66,16 +71,23 @@ export default class WinPresenter extends PIXI.Container {
     this.dark = new PIXI.Graphics().rect(-3000, -3000, 6000, 6000).fill(0x000000);
     this.dark.alpha = 0.7;
     this.coins = new CoinParticles(100);
-    this.titles.position.set(0, TITLE_Y);
+    this.titles.position.set(0, TITLE_Y * WIN_SCALE + LIFT);
+    this.amountBox.scale.set(WIN_SCALE);
+    this.amountBox.y = LIFT;
     this.amountText = new PIXI.BitmapText({ text: "0.00", style: { fontFamily: FONTS.win, fontSize: FONT_SMALL } });
     this.amountText.anchor.set(0.5);
-    this.amountBox.addChild(this.amountText);
+    this.noteText = new PIXI.Text({
+      text: "",
+      style: { fontFamily: FONTS.text, fontSize: 50, fill: 0xffd75a, stroke: { color: 0x2a1604, width: 7, join: "round" } },
+    });
+    this.noteText.anchor.set(0.5, 0);
+    this.amountBox.addChild(this.amountText, this.noteText);
     this.addChild(this.dark, this.coins, this.titles, this.amountBox);
     this.setVisible(false);
   }
 
   layout(l: Layout): void {
-    this.titles.scale.set(l.portrait ? 0.8 : 0.7);
+    this.titles.scale.set((l.portrait ? 0.8 : 0.7) * WIN_SCALE);
   }
 
   get isShowing(): boolean {
@@ -92,7 +104,7 @@ export default class WinPresenter extends PIXI.Container {
   }
 
   /** Present `prize` for a round whose win/bet ratio is `odd`. */
-  async show(prize: number, odd: number): Promise<void> {
+  async show(prize: number, odd: number, note = ""): Promise<void> {
     this.skipped = false;
     this.showing = true;
     this.prize = prize;
@@ -101,17 +113,21 @@ export default class WinPresenter extends PIXI.Container {
     this.setVisible(true);
     this.amountText.y = 0;
     this.amountText.style.fontSize = FONT_SMALL;
+    this.noteText.text = note;
+    this.noteText.visible = !!note;
 
     switch (this.tier) {
       case WinTier.Static: {
         this.handles.push(audio.play(SFX.winSmall));
         this.amountText.text = fmtPlain(prize);
+        this.placeNote();
         await wait(HOLD_SMALL_S);
         break;
       }
       case WinTier.Counter: {
         this.handles.push(audio.play(SFX.winNormal));
         this.amountText.style.fontSize = FONT_BIG;
+        this.placeNote();
         await this.countUp(COUNT_S[0]);
         await wait(HOLD_SMALL_S);
         this.stopHandles();
@@ -126,6 +142,7 @@ export default class WinPresenter extends PIXI.Container {
         this.coins.start(0, COINS_Y, 100);
         this.amountText.y = LABEL_Y_TITLED;
         this.amountText.style.fontSize = FONT_BIG;
+        this.placeNote();
         this.titles.play(this.tierName(this.tier), count);
         if (this.skipped) this.titles.jumpToFinal();
         await this.countUp(count);
@@ -142,6 +159,11 @@ export default class WinPresenter extends PIXI.Container {
     audio.unduckMusic();
     this.setVisible(false);
     this.showing = false;
+  }
+
+  /** The note sits under the amount. The win font draws far taller than its font size, so the offset is a multiple of it. */
+  private placeNote(): void {
+    this.noteText.y = this.amountText.y + this.amountText.style.fontSize * 3.8;
   }
 
   private countUp(seconds: number): Promise<void> {

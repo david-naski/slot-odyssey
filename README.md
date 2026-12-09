@@ -36,4 +36,5 @@ open http://localhost:5174/?engine=http://localhost:3000
 ```
 
 `npm run verify:engine` (wire invariants against the engine), `npm run smoke` (headless walk with screenshots),
-`npm run art:theme` (rebuild the theme pack + Spine copies from the pipeline folder). See `CLAUDE.md`.
+`npm run art:theme` (rebuild the theme pack + Spine copies from the pipeline folder), `npm run atlas` / `npm run audio`
+(pack `src/assets/<sheet>/` and `src/audio/` into `public/assets`). See `CLAUDE.md`.

@@ -3,8 +3,9 @@
  * and the audio load. Draws only what the small "loading" bundle carries.
  */
 import * as PIXI from "pixi.js";
-import { FONTS, theme } from "../assets/assets";
+import { FONTS, theme } from "../resources/assets";
 import type { Layout } from "../util/Layout";
+import { portraitShift } from "../views/BackgroundView";
 import type { Scene } from "./Scene";
 
 const BAR_W = 520;
@@ -16,16 +17,15 @@ export default class LoadingScene implements Scene {
   private readonly box = new PIXI.Container();
   private readonly fill: PIXI.Graphics;
   private readonly percent: PIXI.Text;
+  private readonly logo: PIXI.Sprite;
 
   constructor() {
     this.background = new PIXI.Sprite(theme("BG_MAIN"));
     this.background.anchor.set(0.5);
     const dim = new PIXI.Graphics().rect(-3000, -3000, 6000, 6000).fill({ color: 0x000000, alpha: 0.45 });
 
-    const logo = new PIXI.Sprite(theme("LOGO"));
+    const logo = (this.logo = new PIXI.Sprite(theme("LOGO")));
     logo.anchor.set(0.5);
-    logo.scale.set(700 / logo.texture.width);
-    logo.y = -220;
 
     const well = new PIXI.Graphics()
       .roundRect(-BAR_W / 2 - 6, -BAR_H / 2 - 6, BAR_W + 12, BAR_H + 12, 14)
@@ -57,7 +57,11 @@ export default class LoadingScene implements Scene {
   layout(l: Layout): void {
     const t = this.background.texture;
     this.background.scale.set(Math.max((l.halfWidth * 2) / t.width, (l.halfHeight * 2) / t.height));
+    this.background.x = l.portrait ? -portraitShift(this.background, l) : 0;
     this.box.scale.set(l.portrait ? 1.6 : 1.1);
+    // logo width in box units: ~56% of the screen in portrait, ~30% in landscape
+    this.logo.scale.set((l.portrait ? 380 : 540) / this.logo.texture.width);
+    this.logo.y = -BAR_H / 2 - 40 - this.logo.height / 2;
     this.box.y = l.portrait ? 200 : 120;
   }
 

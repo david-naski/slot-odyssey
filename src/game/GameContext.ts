@@ -11,8 +11,8 @@ import { S } from "./StateMachine";
 import type { Connector } from "../server/Connector";
 import type { BaseSubResult, FreeSpinsSubResult, InitResponse, SpinResponse } from "../server/types";
 import { GameState } from "../server/types";
-import type { AudioManager } from "../audio/AudioManager";
-import { MUSIC } from "../audio/sounds";
+import type { AudioManager } from "../resources/AudioManager";
+import { MUSIC } from "../resources/sounds";
 import { BUY_3SC_COST, GOLDEN_BET_COST, MODE_GOLDEN, costOfMode } from "../features/game";
 import { fmt } from "../util/format";
 import type PanelView from "../panel/PanelView";
@@ -23,6 +23,8 @@ import type FxLayer from "../views/FxLayer";
 import type WinPresenter from "../views/WinPresenter";
 import type MultiplierShieldView from "../views/MultiplierShieldView";
 import type FreeSpinsCounterView from "../views/FreeSpinsCounterView";
+import type HeroIconsView from "../views/HeroIconsView";
+import type InfoBoardView from "../views/InfoBoardView";
 import type { BonusIntroView, TotalWinView } from "../views/BonusPopups";
 
 export interface GameContextDeps {
@@ -32,6 +34,8 @@ export interface GameContextDeps {
   logo: LogoView;
   ladder: MultiplierShieldView;
   fsCounter: FreeSpinsCounterView;
+  heroes: HeroIconsView;
+  infoBoard: InfoBoardView;
   fx: FxLayer;
   winPresenter: WinPresenter;
   bonusIntro: BonusIntroView;
@@ -54,6 +58,9 @@ export default class GameContext {
   readonly logo: LogoView;
   readonly ladder: MultiplierShieldView;
   readonly fsCounter: FreeSpinsCounterView;
+  readonly heroes: HeroIconsView;
+  /** The tips board above the panel (the free-spins counter takes its place during free spins). */
+  readonly infoBoard: InfoBoardView;
   readonly fx: FxLayer;
   readonly winPresenter: WinPresenter;
   readonly bonusIntro: BonusIntroView;
@@ -91,6 +98,8 @@ export default class GameContext {
     this.logo = d.logo;
     this.ladder = d.ladder;
     this.fsCounter = d.fsCounter;
+    this.heroes = d.heroes;
+    this.infoBoard = d.infoBoard;
     this.fx = d.fx;
     this.winPresenter = d.winPresenter;
     this.bonusIntro = d.bonusIntro;
@@ -190,7 +199,10 @@ export default class GameContext {
     this.fsIndex = 0;
     this.fsWinShown = 0;
     this.ladder.reset(jumps);
+    this.heroes.reset(true);
+    this.heroes.spread(true);
     this.fsCounter.show(spins);
+    this.infoBoard.visible = false;
     this.background.setBonus(true);
     this.audio.setMusic(MUSIC.bonus);
     this.ui.setBonusMode(true);
@@ -198,7 +210,10 @@ export default class GameContext {
 
   leaveFreeSpins(): void {
     this.inFreeSpins = false;
+    this.heroes.reset();
+    this.heroes.spread(false);
     this.fsCounter.hide();
+    this.infoBoard.visible = true;
     this.background.setBonus(false);
     this.audio.setMusic(MUSIC.main);
     this.ui.setBonusMode(false);

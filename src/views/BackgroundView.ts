@@ -5,10 +5,16 @@
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { glowTexture, theme } from "../assets/assets";
+import { glowTexture, theme } from "../resources/assets";
 import type { Layout } from "../util/Layout";
 
 const PARTICLES = 28;
+/** Portrait shows this share of the cropped width's right half: the cliffs and temple instead of open water. */
+const PORTRAIT_PAN = 0.65;
+
+export function portraitShift(s: PIXI.Sprite, l: Layout): number {
+  return Math.max(0, (s.texture.width * s.scale.x) / 2 - l.halfWidth) * PORTRAIT_PAN;
+}
 
 export default class BackgroundView extends PIXI.Container {
   private readonly main: PIXI.Sprite;
@@ -65,6 +71,7 @@ export default class BackgroundView extends PIXI.Container {
     this.half = { w: l.halfWidth, h: l.halfHeight };
     for (const s of [this.main, this.bonus]) {
       s.scale.set(Math.max((l.halfWidth * 2) / s.texture.width, (l.halfHeight * 2) / s.texture.height));
+      s.x = l.portrait ? -portraitShift(s, l) : 0;
     }
   }
 }

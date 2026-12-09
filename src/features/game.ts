@@ -9,11 +9,11 @@
  *   CASCADES      every winning way leaves, the rest falls, the top refills; one of the removed
  *                 cells becomes a WILD that falls with the survivors.
  *   MULTIPLIER    a ladder x1 x2 x4 x8 …: every winning cascade moves it one step for the next
- *                 drop; "jump" steps are skipped (it moves again when it lands on one).
- *                 Base game: resets every spin. Free spins: never resets during the feature.
- *   MYSTERY       canopic chests reveal one symbol for all of them.
+ *                 drop. Base game: resets every spin. Free spins: never resets during the feature.
+ *   HEROES        an H1 (Odysseus) win leaves a second wild; an H2 (Athena) win moves the ladder
+ *                 two steps.
  *   FREE SPINS    3+ scatters on the final panel: 7 spins, +2 per extra scatter.
- *   GOLDEN BET    1.5x bet, more scatters.  BONUS BUY 100x (3 scatters) / 200x (3-5 scatters).
+ *   BONUS BET     1.5x bet, more scatters.  BONUS BUY 100x (3 scatters) / 200x (3-5 scatters).
  *
  * Wire protocol: single call. One /spin = the whole round (base drops + free spins with
  * every drop); the client plays it back.
@@ -36,8 +36,8 @@ export const ALL_SYMBOLS: readonly string[] = [...PAY_SYMBOLS, WILD_SYMBOL, SCAT
 
 export const SYMBOL_NAMES: Record<string, string> = {
   "1": "Odysseus",
-  "2": "Achilles",
-  "3": "Athena",
+  "2": "Athena",
+  "3": "Helmet",
   "4": "Shield & Sword",
   "5": "Bow & Arrow",
   "6": "A",
@@ -66,7 +66,7 @@ export const BUY_3SC_COST = 100;
 export const BUY_RANDOM_COST = 200;
 export const FS_BASE_SPINS = 7;
 export const FS_PER_EXTRA_SCATTER = 2;
-export const MAX_WIN_MULTIPLIER = 20000;
+export const MAX_WIN_MULTIPLIER = 15000;
 /** Engine export rtp_config 960 main. Display only. */
 export const THEORETICAL_RTP = 0.96;
 
@@ -85,6 +85,3 @@ export function costOfMode(mode: string | null): number {
   return 1;
 }
 
-export function multLabel(m: number): string {
-  return `x${m}`;
-}

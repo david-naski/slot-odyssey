@@ -7,8 +7,9 @@
  *                                  FsIntro ─► FsSpin ⟲ ─► FsOutro ─► Idle
  */
 import * as PIXI from "pixi.js";
+import gsap from "gsap";
 import { Connector } from "../server/Connector";
-import { audio } from "../audio/AudioManager";
+import { audio } from "../resources/AudioManager";
 import type { Layout } from "../util/Layout";
 import { THEORETICAL_RTP } from "../features/game";
 import PanelView, { PANEL_H, PANEL_W } from "../panel/PanelView";
@@ -17,13 +18,15 @@ import LogoView from "../views/LogoView";
 import MultiplierShieldView from "../views/MultiplierShieldView";
 import FreeSpinsCounterView from "../views/FreeSpinsCounterView";
 import FxLayer from "../views/FxLayer";
+import HeroIconsView from "../views/HeroIconsView";
+import InfoBoardView from "../views/InfoBoardView";
 import WinPresenter from "../views/WinPresenter";
 import { BonusIntroView, TotalWinView } from "../views/BonusPopups";
 import UIView from "../ui/UIView";
-import InfoPopup from "../ui/InfoPopup";
+import { InfoPopup } from "@naskistudios/slot-kit";
 import { ReplayBanner, buildHistoryPage, buildInfoFrame, buildMessagePage, type InfoTab } from "../ui/HistoryView";
 import { groupRounds, type HistoryRound } from "../server/history";
-import { buildGameRules, extractRulesImages } from "../ui/GameRules";
+import { buildFeaturesPage, buildPaytablePage, buildRulesPage, extractRulesImages } from "../ui/GameRules";
 import { S, StateMachine } from "../game/StateMachine";
 import GameContext from "../game/GameContext";
 import StateBoot from "../game/states/StateBoot";
@@ -48,6 +51,7 @@ export default class GameScene implements Scene {
   private readonly fsm = new StateMachine();
   private readonly infoPopup = new InfoPopup();
   private readonly replayBanner = new ReplayBanner();
+  private readonly infoBoard: InfoBoardView;
   private rulesImages: Record<string, string> | null = null;
 
   constructor(private readonly app: PIXI.Application) {
@@ -59,15 +63,17 @@ export default class GameScene implements Scene {
     const logo = new LogoView(560);
     const ladder = new MultiplierShieldView();
     const fsCounter = new FreeSpinsCounterView();
+    const heroes = new HeroIconsView();
+    this.infoBoard = new InfoBoardView(heroes);
     const fx = new FxLayer();
     const winPresenter = new WinPresenter();
     const bonusIntro = new BonusIntroView();
     const totalWin = new TotalWinView();
-    const ui = new UIView({ cheatsEnabled });
-    this.view.addChild(background, panel, logo, ladder, fsCounter, fx, winPresenter, bonusIntro, totalWin, ui);
+    const ui = new UIView({ cheatsEnabled, buy: { subtitle: "CHOOSE YOUR VOYAGE" } });
+    this.view.addChild(background, panel, logo, ladder, this.infoBoard, heroes, fsCounter, fx, winPresenter, bonusIntro, totalWin, ui);
 
     const fsm = this.fsm;
-    const ctx = (this.ctx = new GameContext({ fsm, background, panel, logo, ladder, fsCounter, fx, winPresenter, bonusIntro, totalWin, ui, connector: new Connector(), audio }));
+    const ctx = (this.ctx = new GameContext({ fsm, background, panel, logo, ladder, fsCounter, heroes, infoBoard: this.infoBoard, fx, winPresenter, bonusIntro, totalWin, ui, connector: new Connector(), audio }));
     fsm.register(S.Boot, new StateBoot(ctx));
     fsm.register(S.Idle, new StateIdle(ctx));
     fsm.register(S.Spinning, new StateSpinning(ctx));
@@ -82,11 +88,11 @@ export default class GameScene implements Scene {
     ui.on("turboChanged", (on: boolean) => {
       ctx.turbo = on;
     });
-    ui.on("info", () => void this.openInfo("rules"));
+    ui.on("info", () => void this.openInfo("paytable"));
     ctx.onReplayEnded = () => this.replayBanner.hide();
 
     if (cheatsEnabled) {
-      (window as unknown as { __game: unknown }).__game = { ctx, fsm, S };
+      (window as unknown as { __game: unknown }).__game = { ctx, fsm, S, gsap };
     }
   }
 
@@ -94,29 +100,45 @@ export default class GameScene implements Scene {
     this.fsm.go(S.Boot);
   }
 
+  /** The info board's centre for its top edge at `top`; returns its bottom edge. */
+  private placeBoard(top: number, scale: number): number {
+    const board = this.infoBoard;
+    board.scale.set(scale);
+    board.position.set(0, top + (board.boardH / 2) * scale);
+    return top + board.boardH * scale;
+  }
+
   layout(l: Layout): void {
-    const { background, panel, logo, ladder, fsCounter, winPresenter, bonusIntro, totalWin, ui } = this.ctx;
+    const { background, panel, logo, ladder, fsCounter, heroes, winPresenter, bonusIntro, totalWin, ui } = this.ctx;
     background.layout(l);
+    // Top to bottom: the tips board (the free-spins counter in its place during free spins), the hero icons, the panel.
     if (l.portrait) {
-      const s = Math.min(1.25, (l.halfWidth * 2 - 40) / (PANEL_W + 2 * FRAME_SIDE));
+      const s = Math.min(1.25, (l.halfWidth * 2 - 6) / (PANEL_W + 2 * FRAME_SIDE));
+      const boardBottom = this.placeBoard(-600, 0.85);
+      heroes.scale.set(1.5);
+      heroes.position.set(0, boardBottom + 128);
+      fsCounter.scale.set(heroes.scale.x);
+      fsCounter.position.copyFrom(heroes.position);
       panel.scale.set(s);
-      panel.position.set(0, 20);
-      ladder.scale.set(0.15);
-      ladder.position.set(l.halfWidth - 150, panel.y - FRAME_HALF_H * s - 95);
-      fsCounter.scale.set(0.8);
-      fsCounter.position.set(0, panel.y + FRAME_HALF_H * s + 60);
+      panel.position.set(0, boardBottom + 238 + FRAME_HALF_H * s);
+      ladder.scale.set(0.22);
+      ladder.position.set(l.halfWidth - 125, -690);
       logo.scale.set(0.75);
       logo.position.set(-l.halfWidth + 230, -700);
     } else {
-      const s = Math.min(1.3, (l.halfWidth * 2 - 2 * 330) / (PANEL_W + 2 * FRAME_SIDE), 820 / (2 * FRAME_HALF_H));
+      const boardBottom = this.placeBoard(-534, 0.82);
+      const s = Math.min(1.3, (l.halfWidth * 2 - 2 * 330) / (PANEL_W + 2 * FRAME_SIDE), 670 / (2 * FRAME_HALF_H));
+      heroes.scale.set(1.08);
+      heroes.position.set(0, boardBottom + 100);
+      fsCounter.scale.set(heroes.scale.x);
+      fsCounter.position.copyFrom(heroes.position);
       panel.scale.set(s);
-      panel.position.set(0, -45);
+      panel.position.set(0, boardBottom + 180 + FRAME_HALF_H * s);
+      const bottom = panel.y + FRAME_HALF_H * s;
       const right = (PANEL_W / 2 + FRAME_SIDE) * s;
       // The control bar owns the right edge, so the shield stack stands left of the panel, under the logo.
-      ladder.scale.set(0.16);
-      ladder.position.set(-Math.min(right + 140, l.halfWidth - 110), panel.y + FRAME_HALF_H * s - 95);
-      fsCounter.scale.set(0.75);
-      fsCounter.position.set(0, panel.y - FRAME_HALF_H * s - 28);
+      ladder.scale.set(0.24);
+      ladder.position.set(-Math.min(right + 150, l.halfWidth - 130), bottom - 140);
       logo.scale.set(0.62);
       logo.position.set(-Math.min(right + 180, l.halfWidth - 175), -330);
     }
@@ -130,10 +152,12 @@ export default class GameScene implements Scene {
     const ctx = this.ctx;
     const init = ctx.initData;
     if (!init) return;
-    const show = (page: HTMLElement): void => this.infoPopup.show(buildInfoFrame(tab, page, (t) => void this.openInfo(t)));
-    if (tab === "rules") {
+    const show = (page: HTMLElement): void =>
+      this.infoPopup.show(buildInfoFrame(tab, page, (t) => void this.openInfo(t), () => this.infoPopup.hide()));
+    if (tab !== "history") {
       this.rulesImages ??= await extractRulesImages(this.app.renderer);
-      show(buildGameRules({ init, bet: ctx.bet, images: this.rulesImages, rtpPercent: THEORETICAL_RTP * 100 }));
+      const opts = { init, bet: ctx.bet, images: this.rulesImages, rtpPercent: THEORETICAL_RTP * 100 };
+      show(tab === "paytable" ? buildPaytablePage(opts) : tab === "features" ? buildFeaturesPage(opts) : buildRulesPage(opts));
       return;
     }
     show(buildMessagePage("Loading…"));

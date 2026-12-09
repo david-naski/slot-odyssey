@@ -7,7 +7,6 @@
 import { S } from "../StateMachine";
 import RoundState from "./RoundState";
 import { playDrops } from "../playDrops";
-import { fmt } from "../../util/format";
 
 const BEAT_S = 0.45;
 
@@ -27,13 +26,9 @@ export default class StateFsSpin extends RoundState {
     if (this.exited) return;
     if (ctx.turbo) ctx.panel.quickStop();
     const before = ctx.fsWinShown;
-    await playDrops(ctx, spin.drops, () => !this.exited, (w) => {
-      ctx.setWin(baseWin + before + w);
-      ctx.fsCounter.setWin(fmt(before + w));
-    });
+    await playDrops(ctx, spin.drops, () => !this.exited, (w) => ctx.setWin(baseWin + before + w));
     if (this.exited) return;
     ctx.fsWinShown = Math.round((before + spin.win) * 100) / 100;
-    ctx.fsCounter.setWin(ctx.fsWinShown > 0 ? fmt(ctx.fsWinShown) : "");
     ctx.lastPanel = spin.drops[spin.drops.length - 1]?.panel ?? ctx.lastPanel;
     ctx.fsIndex++;
     await ctx.panel.waitQuick(BEAT_S);

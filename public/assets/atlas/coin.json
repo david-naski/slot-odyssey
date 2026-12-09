@@ -1,0 +1,254 @@
+{
+ "frames": {
+  "coin_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 134,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 134,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_1": {
+   "frame": {
+    "x": 0,
+    "y": 276,
+    "w": 104,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 15,
+    "y": 0,
+    "w": 104,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_10": {
+   "frame": {
+    "x": 138,
+    "y": 0,
+    "w": 70,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 32,
+    "y": 0,
+    "w": 70,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_11": {
+   "frame": {
+    "x": 108,
+    "y": 276,
+    "w": 104,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 15,
+    "y": 0,
+    "w": 104,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_2": {
+   "frame": {
+    "x": 138,
+    "y": 138,
+    "w": 70,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 32,
+    "y": 0,
+    "w": 70,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_3": {
+   "frame": {
+    "x": 148,
+    "y": 552,
+    "w": 24,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 55,
+    "y": 0,
+    "w": 24,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_4": {
+   "frame": {
+    "x": 0,
+    "y": 552,
+    "w": 70,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 32,
+    "y": 0,
+    "w": 70,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_5": {
+   "frame": {
+    "x": 0,
+    "y": 414,
+    "w": 104,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 15,
+    "y": 0,
+    "w": 104,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_6": {
+   "frame": {
+    "x": 0,
+    "y": 138,
+    "w": 134,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 134,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_7": {
+   "frame": {
+    "x": 108,
+    "y": 414,
+    "w": 104,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 15,
+    "y": 0,
+    "w": 104,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_8": {
+   "frame": {
+    "x": 74,
+    "y": 552,
+    "w": 70,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 32,
+    "y": 0,
+    "w": 70,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  },
+  "coin_9": {
+   "frame": {
+    "x": 176,
+    "y": 552,
+    "w": 24,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 55,
+    "y": 0,
+    "w": 24,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 134,
+    "h": 134
+   }
+  }
+ },
+ "meta": {
+  "app": "build-atlas",
+  "image": "coin.webp",
+  "format": "RGBA8888",
+  "size": {
+   "w": 212,
+   "h": 692
+  },
+  "scale": "1"
+ }
+}

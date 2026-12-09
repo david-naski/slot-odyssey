@@ -27,6 +27,7 @@ export default class StateSpinning extends RoundState {
     ctx.hideError();
     ctx.ui.setMode("spinning");
     ctx.ladder.reset([]);
+    ctx.heroes.reset(true);
     const out = ctx.panel.beginSpin();
     if (ctx.turbo) ctx.panel.quickStop();
 

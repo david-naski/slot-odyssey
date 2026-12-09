@@ -37,7 +37,7 @@ export interface HistoryRound {
   ids: string[];
   createdAt: number;
   bet: number;
-  /** What the round cost (bet, Golden Bet or Bonus Buy price). */
+  /** What the round cost (bet, Bonus Bet or Bonus Buy price). */
   price: number;
   win: number;
   /** Request mode that replays the opening spin's presentation: null, "bet" or "buy". */
@@ -45,7 +45,11 @@ export interface HistoryRound {
   hasBonus: boolean;
   /** False while its bonus is still being played (or its start scrolled out of the page). */
   complete: boolean;
+  /** The history list's badge. */
+  kind: string;
 }
+
+const KIND: Record<string, string> = { [MODE_BUY_3SC]: "Buy 3 Scatters", [MODE_BUY_RANDOM]: "Buy 3-5 Scatters", [MODE_GOLDEN]: "Bonus Bet" };
 
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.011;
 
@@ -59,15 +63,17 @@ export function groupRounds(rows: HistoryRow[]): HistoryRound[] {
     if (!respin) {
       const price = row.balanceBefore - row.balanceAfter + row.roundWin;
       const hasBonus = false;
+      const mode = near(price, row.bet * BUY_3SC_COST) ? MODE_BUY_3SC : near(price, row.bet * BUY_RANDOM_COST) ? MODE_BUY_RANDOM : near(price, row.bet * GOLDEN_BET_COST) ? MODE_GOLDEN : null;
       open = {
         ids: [row.id],
         createdAt: row.createdAt,
         bet: row.bet,
         price,
         win: row.roundWin,
-        mode: near(price, row.bet * BUY_3SC_COST) ? MODE_BUY_3SC : near(price, row.bet * BUY_RANDOM_COST) ? MODE_BUY_RANDOM : near(price, row.bet * GOLDEN_BET_COST) ? MODE_GOLDEN : null,
+        mode,
         hasBonus,
         complete: !hasBonus,
+        kind: (mode && KIND[mode]) ?? "Spin",
       };
       rounds.push(open);
     } else if (open && open.hasBonus && !open.complete) {

@@ -12,7 +12,7 @@
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
 import type { Spine } from "@esotericsoftware/spine-pixi-v8";
-import { createSpine, FONTS } from "../assets/assets";
+import { createSpine, FONTS } from "../resources/assets";
 import { fmtPlain } from "../util/format";
 import type { Layout } from "../util/Layout";
 import { playOnce } from "./WinTitles";
@@ -194,6 +194,10 @@ export class TotalWinView extends PIXI.Container {
     this.amount.anchor.set(0.5);
     slotHolder(this.spine, "amount", this.amount);
     this.spine.scale.set(0.52);
+    // The rig's navy cartouche under TOTAL WIN is not wanted; the amount floats on its own. Animations re-key it, so clear it every pose.
+    this.spine.afterUpdateWorldTransforms = () => {
+      this.spine.skeleton.findSlot("amount_plate")!.attachment = null;
+    };
     this.extra = new PIXI.Text({
       text: "",
       style: { fontFamily: FONTS.text, fontWeight: "bold", fontSize: 30, fill: 0xffe9a8, align: "center", stroke: { color: 0x000000, width: 5, join: "round" } },

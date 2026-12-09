@@ -11,8 +11,9 @@ import { S } from "../StateMachine";
 import type GameContext from "../GameContext";
 import { GameState } from "../../server/types";
 import { setCurrency } from "../../util/format";
-import { MUSIC } from "../../audio/sounds";
-import { BUY_3SC_COST, BUY_RANDOM_COST, MODE_BUY_3SC, MODE_BUY_RANDOM, REELS, ROWS, randomFillerType } from "../../features/game";
+import { MUSIC } from "../../resources/sounds";
+import { BUY_3SC_COST, BUY_RANDOM_COST, FS_BASE_SPINS, MODE_BUY_3SC, MODE_BUY_RANDOM, REELS, ROWS, randomFillerType } from "../../features/game";
+import { theme } from "../../resources/assets";
 
 export default class StateBoot implements State {
   private exited = false;
@@ -53,8 +54,22 @@ export default class StateBoot implements State {
     ctx.panel.setPanel(ctx.lastPanel);
 
     ctx.ui.setup(ctx.bets, ctx.bet, Object.keys(data.rigData ?? {}), [
-      { label: `3 scatters · ${BUY_3SC_COST}x`, value: MODE_BUY_3SC },
-      { label: `3-5 scatters · ${BUY_RANDOM_COST}x`, value: MODE_BUY_RANDOM },
+      {
+        value: MODE_BUY_3SC,
+        label: "Free Spins",
+        blurb: `${FS_BASE_SPINS} free spins with 3 scatters. The multiplier never resets.`,
+        cost: BUY_3SC_COST,
+        tint: 0x4aa8ff,
+        image: () => theme("CARD_FS"),
+      },
+      {
+        value: MODE_BUY_RANDOM,
+        label: "Super Free Spins",
+        blurb: "Free spins with 3 to 5 scatters, on richer reels.",
+        cost: BUY_RANDOM_COST,
+        tint: 0xffb13a,
+        image: () => theme("CARD_FS"),
+      },
     ]);
     ctx.setWin(0);
     ctx.updateUI();

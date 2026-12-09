@@ -11,9 +11,9 @@
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
 import type { Spine } from "@esotericsoftware/spine-pixi-v8";
-import { createSpine, type SpineKey } from "../assets/assets";
-import { audio } from "../audio/AudioManager";
-import { SFX } from "../audio/sounds";
+import { createSpine, type SpineKey } from "../resources/assets";
+import { audio } from "../resources/AudioManager";
+import { SFX } from "../resources/sounds";
 
 export type TitleTier = "big" | "super" | "mega";
 

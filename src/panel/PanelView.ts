@@ -3,18 +3,18 @@
  * states await. It never reads game state and never decides anything.
  *
  * One drop = one panel of the server's cascade chain:
- *   landFirst(drop)      the columns drop in (mystery chests then reveal)
+ *   landFirst(drop)      the columns drop in
  *   showWins(drop)       the winning cells light up over a dim layer, the drop's win shows
  *   cascade(drop, next)  winners vanish, one removed cell turns wild, survivors fall,
- *                        the refills (next drop's top cells) drop in, chests reveal
+ *                        the refills (next drop's top cells) drop in
  *
  * Coordinates: origin = centre of the reel window, panel units (cell = SYMBOL_W x SYMBOL_H).
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { FONTS } from "../assets/assets";
-import { audio, type SoundHandle } from "../audio/AudioManager";
-import { SFX } from "../audio/sounds";
+import { FONTS } from "../resources/assets";
+import { audio, type SoundHandle } from "../resources/AudioManager";
+import { SFX } from "../resources/sounds";
 import { ALL_SYMBOLS, REELS, ROWS, WILD_SYMBOL, randomFillerType } from "../features/game";
 import type { Coordinate, Drop } from "../server/types";
 import { buildReelFrame } from "./ReelFrame";
@@ -24,8 +24,6 @@ import { SYMBOL_H, SYMBOL_W, SymbolPool, type SymbolView } from "./SymbolView";
 export const PANEL_W = SYMBOL_W * REELS;
 export const PANEL_H = SYMBOL_H * ROWS;
 const DROP_STAGGER_S = 0.07;
-/** The reel mask reaches this far above the window so top-row helmets / masts show over the frame band (as in the art mock). */
-const OVERSHOOT = Math.round(SYMBOL_H * 0.25);
 
 export default class PanelView extends PIXI.Container {
   private readonly reelLayer = new PIXI.Container();
@@ -33,7 +31,8 @@ export default class PanelView extends PIXI.Container {
   private readonly dimLayer: PIXI.Graphics;
   private readonly reels: ReelView[] = [];
   private readonly pool = new SymbolPool();
-  private readonly caption: PIXI.Text;
+  private readonly labelLayer = new PIXI.Container();
+  private readonly winLabel: PIXI.BitmapText;
   private lifted: SymbolView[] = [];
   private quick = false;
   private quickWaiters: (() => void)[] = [];
@@ -45,7 +44,7 @@ export default class PanelView extends PIXI.Container {
     const { back, front } = buildReelFrame(PANEL_W, PANEL_H, "#1d2a3a", "#0a1018");
 
     const windowRect = (): PIXI.Graphics => new PIXI.Graphics().rect(-PANEL_W / 2, 0, PANEL_W, PANEL_H).fill(0xffffff);
-    const mask = new PIXI.Graphics().rect(-PANEL_W / 2 - 8, -OVERSHOOT, PANEL_W + 16, PANEL_H + OVERSHOOT).fill(0xffffff);
+    const mask = windowRect();
     this.reelLayer.mask = mask;
     this.reelLayer.addChild(mask);
     this.dimLayer = windowRect();
@@ -61,16 +60,14 @@ export default class PanelView extends PIXI.Container {
       this.reels.push(reel);
     }
 
-    this.caption = new PIXI.Text({
-      text: "",
-      style: { fontFamily: FONTS.text, fontWeight: "bold", fontSize: 32, fill: 0xffe27a, stroke: { color: 0x0d0a26, width: 6, join: "round" } },
-    });
-    this.caption.anchor.set(0.5);
-    this.caption.position.set(0, PANEL_H / 2 + 58);
-    this.caption.visible = false;
+    this.winLabel = new PIXI.BitmapText({ text: "", style: { fontFamily: FONTS.win, fontSize: 20 } });
+    this.winLabel.anchor.set(0.5);
+    this.labelLayer.visible = false;
+    this.labelLayer.addChild(this.winLabel);
+    this.labelLayer.y = -PANEL_H / 2;
 
     // Symbols over the frame, as in the approved mock (the tiles carry their own gold frames).
-    this.addChild(back, front, this.reelLayer, this.dimLayer, this.topLayer, this.caption);
+    this.addChild(back, front, this.reelLayer, this.dimLayer, this.topLayer, this.labelLayer);
   }
 
   private reelX(reel: number): number {
@@ -115,41 +112,32 @@ export default class PanelView extends PIXI.Container {
     for (const f of w) f();
   }
 
+  /** A quick stop lasts one cascade: the next one plays at normal speed until tapped again. */
+  resetQuick(): void {
+    this.quick = false;
+  }
+
   /** A spin (base or free) starts: the columns fall out of the window. */
   async beginSpin(): Promise<void> {
     this.quick = false;
     this.clearSpotlight();
-    this.setCaption("");
+    this.hideWinLabel();
     this.spinSfx?.stop();
     this.spinSfx = audio.play(SFX.reelSpinLoop);
     await Promise.all(this.reels.map((r, i) => r.dropOut(this.quick, i * 0.04)));
   }
 
-  /** The drop's columns drop in, then its mystery chests reveal. */
+  /** The drop's columns drop in (mystery cells already show their final symbol). */
   async landFirst(drop: Drop): Promise<void> {
-    const rowsOf = (reel: number): number[] => drop.mystery.filter((m) => m.reel === reel).map((m) => m.row);
     await Promise.all(
       this.reels.map((r, i) =>
-        r.dropIn(drop.panel[i] ?? [], rowsOf(i), this.quick, i * DROP_STAGGER_S).then(() => {
+        r.dropIn(drop.panel[i] ?? [], this.quick, i * DROP_STAGGER_S).then(() => {
           if (!this.quick) audio.play(SFX.reelStop);
         }),
       ),
     );
     this.spinSfx?.stop();
     this.spinSfx = null;
-    await this.revealMystery(drop);
-  }
-
-  private async revealMystery(drop: Drop): Promise<void> {
-    if (!drop.mystery.length) return;
-    await this.waitQuick(0.25);
-    audio.play(SFX.wildBonus);
-    await Promise.all(
-      this.reels.map((r, i) => {
-        const cells = drop.mystery.filter((m) => m.reel === i);
-        return r.reveal(cells.map((m) => m.row), cells.map((m) => m.symbol), this.quick);
-      }),
-    );
   }
 
   // ── wins ──────────────────────────────────────────────────────────────────
@@ -185,10 +173,54 @@ export default class PanelView extends PIXI.Container {
     this.dimLayer.visible = false;
   }
 
-  setCaption(text: string): void {
-    this.caption.text = text;
-    this.caption.visible = text.length > 0;
-    if (text) gsap.fromTo(this.caption.scale, { x: 1.3, y: 1.3 }, { x: 1, y: 1, duration: 0.3, ease: "back.out(2)" });
+  // ── the cascade's win label ───────────────────────────────────────────────
+  /** The drop's win (before the multiplier) pops up over the middle of its winning cells. */
+  showWinLabel(text: string, cells: Coordinate[]): void {
+    const xs = cells.map((c) => this.reelX(c.reel));
+    const ys = cells.map((c) => (c.row + 0.5) * SYMBOL_H);
+    const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
+    const cy = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : PANEL_H / 2;
+    const half = PANEL_W / 2 - 170;
+    this.winLabel.position.set(Math.max(-half, Math.min(half, cx)), cy);
+    this.winLabel.text = text;
+    this.winLabel.alpha = 1;
+    this.labelLayer.visible = true;
+    gsap.killTweensOf([this.winLabel, this.winLabel.scale]);
+    gsap.fromTo(this.winLabel.scale, { x: 0.3, y: 0.3 }, { x: 1, y: 1, duration: this.quick ? 0.15 : 0.4, ease: "back.out(2.4)" });
+  }
+
+  /** Where the label sits (the fireball's target). */
+  winLabelGlobal(): PIXI.Point {
+    return this.winLabel.getGlobalPosition();
+  }
+
+  /** The multiplier has hit the label: it counts from `from` to `to` with a hot punch. */
+  multiplyWinLabel(from: number, to: number, format: (v: number) => string): Promise<void> {
+    const v = { n: from };
+    const d = this.quick ? 0.15 : 0.45;
+    gsap.killTweensOf(this.winLabel.scale);
+    gsap.fromTo(this.winLabel.scale, { x: 1.55, y: 1.55 }, { x: 1.12, y: 1.12, duration: d + 0.15, ease: "back.out(3)" });
+    this.winLabel.tint = 0xffb27a;
+    return new Promise((resolve) =>
+      gsap.to(v, {
+        n: to,
+        duration: d,
+        ease: "power1.out",
+        onUpdate: () => (this.winLabel.text = format(v.n)),
+        onComplete: () => {
+          this.winLabel.text = format(to);
+          this.winLabel.tint = 0xffffff;
+          resolve();
+        },
+      }),
+    );
+  }
+
+  hideWinLabel(): void {
+    if (!this.labelLayer.visible) return;
+    gsap.killTweensOf([this.winLabel, this.winLabel.scale]);
+    this.winLabel.tint = 0xffffff;
+    this.labelLayer.visible = false;
   }
 
   /** Every winning cell of the drop lights up together. */
@@ -201,23 +233,25 @@ export default class PanelView extends PIXI.Container {
     await Promise.all(views.map((v) => v.playMatch(this.quick)));
   }
 
-  /**
-   * The drop's winners leave, one removed cell turns wild, the survivors fall and
-   * the next drop's top cells drop in; its mystery chests then reveal.
-   */
-  async cascade(drop: Drop, next: Drop): Promise<void> {
+  /** Cascade, part 1: the drop's winners leave. */
+  async removeWinners(drop: Drop): Promise<void> {
+    this.hideWinLabel();
     this.dropLifted();
     this.dimLayer.visible = false;
     await Promise.all(this.reels.map((r, i) => r.remove(drop.removed.filter((c) => c.reel === i).map((c) => c.row), this.quick)));
-    if (drop.wildFrom) {
-      audio.play(SFX.randomWildMovement);
-      this.reels[drop.wildFrom.reel].spawnWild(drop.wildFrom.row, WILD_SYMBOL);
-      await this.waitQuick(0.5);
-    }
-    const rowsOf = (reel: number): number[] => next.mystery.filter((m) => m.reel === reel).map((m) => m.row);
-    await Promise.all(this.reels.map((r, i) => r.settle(next.panel[i] ?? [], rowsOf(i), this.quick)));
+  }
+
+  /** Cascade, part 2: a removed cell turns wild. */
+  async spawnWild(cell: Coordinate): Promise<void> {
+    audio.play(SFX.randomWildMovement);
+    this.reels[cell.reel].spawnWild(cell.row, WILD_SYMBOL);
+    await this.waitQuick(0.5);
+  }
+
+  /** Cascade, part 3: the survivors fall and the next drop's top cells drop in. */
+  async settle(next: Drop): Promise<void> {
+    await Promise.all(this.reels.map((r, i) => r.settle(next.panel[i] ?? [], this.quick)));
     audio.play(SFX.reelStop);
-    await this.revealMystery(next);
   }
 
   /** The scatters of the final panel glow (they started free spins). */

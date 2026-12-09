@@ -12,10 +12,10 @@
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
 import type { Spine } from "@esotericsoftware/spine-pixi-v8";
-import { createSpine, FONTS } from "../assets/assets";
+import { createSpine, FONTS } from "../resources/assets";
 import { multiplierAt } from "../features/game";
-import { audio } from "../audio/AudioManager";
-import { SFX } from "../audio/sounds";
+import { audio } from "../resources/AudioManager";
+import { SFX } from "../resources/sounds";
 
 const TOP_ART = 16;
 const STEP_S = 0.9;

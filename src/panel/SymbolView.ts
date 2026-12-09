@@ -2,18 +2,18 @@
  * SymbolView — one cell: the animator's Spine rig per symbol id (Gannicus
  * pattern), pooled PER TYPE (`SymbolPool`) so a rig is never rebuilt.
  *
- * Wire ids → rigs: 1 Odysseus (h1) · 2 Achilles (h2) · 3 Athena (h3) · 4 shield
+ * Wire ids → rigs: 1 Odysseus (h1) · 2 Athena (h2) · 3 helmet (h3) · 4 shield
  * & sword (h4) · 5 bow & arrow (h5) · 6-10 A K Q J 10 (lows skins) · 50 Trojan
  * horse wild · 100 ship scatter · MYSTERY (client only) a placeholder slab.
  *
- * Rig contract (handoffs/animate.md): static · idle (loop) · land (ends on
+ * Rig contract (handoffs/animate.md): static · idle (loop, scatter only) · land (ends on
  * static) · match (one pass = 1 s) · remove (ends invisible) · appear (wild).
  * Origin = frame centre; the frame is 438 x 487 rig units.
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
 import type { Spine } from "@esotericsoftware/spine-pixi-v8";
-import { createSpine, theme, type SpineKey } from "../assets/assets";
+import { createSpine, theme, type SpineKey } from "../resources/assets";
 import { MYSTERY_SYMBOL, SCATTER_SYMBOL, WILD_SYMBOL } from "../features/game";
 
 const RIG_W = 438;
@@ -95,27 +95,36 @@ export class SymbolView extends PIXI.Container {
   setValue(_text: string, _color?: number): void {}
   pulseValue(): void {}
 
-  /** Loop the idle at a random phase so identical symbols do not move in lockstep. */
+  /** Only the scatter loops its idle; every other symbol rests on `static`. */
+  private get loops(): boolean {
+    return this.type === SCATTER_SYMBOL && !!this.spine?.skeleton.data.findAnimation("idle");
+  }
+
+  private queueRest(): void {
+    if (this.loops) this.spine!.state.addAnimation(0, "idle", true, 0);
+    else this.spine!.state.addAnimation(0, "static", false, 0);
+  }
+
+  /** Rest pose; the scatter's idle starts at a random phase so scatters do not move in lockstep. */
   idle(): void {
     const s = this.spine;
     if (!s) return;
-    const anim = s.skeleton.data.findAnimation("idle");
-    if (!anim) {
+    if (!this.loops) {
       s.state.setAnimation(0, "static", false);
       return;
     }
     s.state.setAnimation(0, "idle", true);
-    s.state.update(Math.random() * anim.duration);
+    s.state.update(Math.random() * s.skeleton.data.findAnimation("idle")!.duration);
   }
 
   land(): void {
     const s = this.spine;
     if (!s) return;
     s.state.setAnimation(0, "land", false);
-    s.state.addAnimation(0, "idle", true, 0);
+    this.queueRest();
   }
 
-  private playOnce(name: string, quick: boolean, cap: number, then: "idle" | null): Promise<void> {
+  private playOnce(name: string, quick: boolean, cap: number, rest: boolean): Promise<void> {
     const s = this.spine;
     if (!s || !s.skeleton.data.findAnimation(name)) return Promise.resolve();
     return new Promise((resolve) => {
@@ -130,14 +139,14 @@ export class SymbolView extends PIXI.Container {
       this.once(`anim:${name}`, finish);
       const entry = s.state.setAnimation(0, name, false);
       entry.timeScale = quick ? 3 : 1;
-      if (then) s.state.addAnimation(0, then, true, 0);
+      if (rest) this.queueRest();
       const call = gsap.delayedCall(quick ? cap / 3 : cap, finish);
     });
   }
 
   /** The win highlight, once; resolves when it completes (shorter when quick). */
   playMatch(quick = false): Promise<void> {
-    return this.playOnce("match", quick, 1.2, "idle");
+    return this.playOnce("match", quick, 1.2, true);
   }
 
   /** A winning symbol leaves the panel (`remove` ends invisible). */
@@ -145,12 +154,12 @@ export class SymbolView extends PIXI.Container {
     if (this.sprite) {
       return new Promise((resolve) => gsap.to(this.sprite!.scale, { x: 0, y: 0, duration: quick ? 0.1 : 0.3, ease: "back.in(2)", onComplete: () => resolve() }));
     }
-    return this.playOnce("remove", quick, 0.6, null);
+    return this.playOnce("remove", quick, 0.6, false);
   }
 
   /** The wild grows out of the removed winning cell. */
   appear(quick = false): Promise<void> {
-    return this.playOnce("appear", quick, 0.8, "idle");
+    return this.playOnce("appear", quick, 0.8, true);
   }
 
   /** Pool reset: a pristine symbol of this type. */

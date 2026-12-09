@@ -39,8 +39,12 @@ export interface Drop {
   removed: Coordinate[];
   /** The removed cell that becomes a wild and falls with the survivors. */
   wildFrom: Coordinate | null;
+  /** The drop paid H1 (Odysseus): a second removed cell that becomes a wild. */
+  heroWild: Coordinate | null;
   /** Ladder index after this drop. */
   step: number;
+  /** The drop paid H2 (Athena): the ladder skipped a value (`step` already includes it). */
+  jump: boolean;
 }
 
 export interface BaseSubResult {
@@ -103,7 +107,7 @@ export interface SpinResponse {
 
 export function baseOf(data: SpinResponse): BaseSubResult {
   const sub = data.bocSubSpins?.find((s): s is BaseSubResult => s.kind === "base");
-  return sub ?? { kind: "base", mode: "main", jumps: [], drops: [{ panel: data.panel, mystery: [], wins: [], multiplier: 1, win: 0, removed: [], wildFrom: null, step: 0 }], spinWin: data.roundWin };
+  return sub ?? { kind: "base", mode: "main", jumps: [], drops: [{ panel: data.panel, mystery: [], wins: [], multiplier: 1, win: 0, removed: [], wildFrom: null, heroWild: null, step: 0, jump: false }], spinWin: data.roundWin };
 }
 
 export function freeSpinsOf(data: SpinResponse | null): FreeSpinsSubResult | null {

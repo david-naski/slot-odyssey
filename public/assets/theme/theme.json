@@ -25,14 +25,44 @@
   "w": 1100,
   "h": 641
  },
+ "SUN": {
+  "file": "SUN.webp",
+  "w": 260,
+  "h": 329
+ },
  "CARD_FS": {
   "file": "CARD_FS.webp",
-  "w": 441,
-  "h": 534
+  "w": 439,
+  "h": 535
  },
  "MYSTERY": {
   "file": "MYSTERY.webp",
   "w": 438,
   "h": 487
+ },
+ "ICON_H1": {
+  "file": "ICON_H1.webp",
+  "w": 256,
+  "h": 279
+ },
+ "ICON_H1_OFF": {
+  "file": "ICON_H1_OFF.webp",
+  "w": 256,
+  "h": 279
+ },
+ "ICON_H2": {
+  "file": "ICON_H2.webp",
+  "w": 256,
+  "h": 280
+ },
+ "ICON_H2_OFF": {
+  "file": "ICON_H2_OFF.webp",
+  "w": 256,
+  "h": 280
+ },
+ "INFO_BOARD": {
+  "file": "INFO_BOARD.webp",
+  "w": 1200,
+  "h": 164
  }
 }

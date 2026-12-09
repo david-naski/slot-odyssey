@@ -9,7 +9,6 @@
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { MYSTERY_SYMBOL } from "../features/game";
 import { SYMBOL_H, type SymbolPool, type SymbolView } from "./SymbolView";
 
 const DROP_FROM = -SYMBOL_H * 4;
@@ -78,13 +77,10 @@ export class ReelView extends PIXI.Container {
     ).then(() => undefined);
   }
 
-  /**
-   * A new column drops in from above, bottom first. `mysteryRows` show the
-   * mystery slab; `reveal()` turns them into their symbol afterwards.
-   */
-  dropIn(data: string[], mysteryRows: number[], quick: boolean, delay: number): Promise<void> {
+  /** A new column drops in from above, bottom first. */
+  dropIn(data: string[], quick: boolean, delay: number): Promise<void> {
     for (const s of this.symbols) if (s) this.pool.release(s);
-    this.symbols = data.map((type, row) => this.place(mysteryRows.includes(row) ? MYSTERY_SYMBOL : type, row));
+    this.symbols = data.map((type, row) => this.place(type, row));
     const bottomFirst = [...this.symbols].reverse();
     return Promise.all(
       bottomFirst.map((s, i) => {
@@ -120,7 +116,7 @@ export class ReelView extends PIXI.Container {
    * After the removal: the survivors fall to the bottom and `data`'s top cells
    * drop in above them (`data` = the next drop's column, the server's truth).
    */
-  async settle(data: string[], mysteryRows: number[], quick: boolean): Promise<void> {
+  async settle(data: string[], quick: boolean): Promise<void> {
     const survivors = this.symbols.filter((s): s is SymbolView => !!s);
     const fresh = data.length - survivors.length;
     const moves: Promise<void>[] = [];
@@ -134,7 +130,7 @@ export class ReelView extends PIXI.Container {
     });
     // Refills drop in from above, lowest first.
     for (let row = fresh - 1, i = 0; row >= 0; row--, i++) {
-      const s = this.place(mysteryRows.includes(row) ? MYSTERY_SYMBOL : data[row], row);
+      const s = this.place(data[row], row);
       const y = s.y;
       s.y = y - SYMBOL_H * (fresh + 1);
       next[row] = s;
@@ -145,28 +141,11 @@ export class ReelView extends PIXI.Container {
     // Server truth: a survivor that does not match (never expected) is replaced.
     data.forEach((type, row) => {
       const s = this.symbols[row];
-      if (s && s.type !== type && s.type !== MYSTERY_SYMBOL) {
+      if (s && s.type !== type) {
         this.pool.release(s);
         this.symbols[row] = this.place(type, row);
       }
     });
-  }
-
-  /** Mystery chests on `rows` flip open into `symbol`. */
-  async reveal(rows: number[], symbols: string[], quick: boolean): Promise<void> {
-    await Promise.all(
-      rows.map(async (row, i) => {
-        const chest = this.symbols[row];
-        if (!chest) return;
-        await new Promise<void>((r) => gsap.to(chest.scale, { x: 0, duration: quick ? 0.06 : 0.16, ease: "power1.in", onComplete: () => r() }));
-        this.pool.release(chest);
-        const s = this.place(symbols[i], row);
-        this.symbols[row] = s;
-        s.scale.x = 0;
-        await new Promise<void>((r) => gsap.to(s.scale, { x: 1, duration: quick ? 0.06 : 0.2, ease: "back.out(2)", onComplete: () => r() }));
-        s.land();
-      }),
-    );
   }
 
   private fall(symbol: SymbolView, y: number, duration: number, delay: number, ease: string): Promise<void> {

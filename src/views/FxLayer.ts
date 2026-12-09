@@ -7,8 +7,10 @@
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { glowTexture, theme } from "../assets/assets";
+import { glowTexture, theme } from "../resources/assets";
 import { Pool } from "../util/Pool";
+import FireParticles from "./FireParticles";
+import LightParticles from "./LightParticles";
 
 export type TrailColor = "red" | "blue" | "green" | "gold" | "white";
 const TINT: Record<TrailColor, number> = { red: 0xff5a3c, blue: 0x62b8ff, green: 0x5ee08a, gold: 0xffd84a, white: 0xffffff };
@@ -17,6 +19,16 @@ const FLIGHT_S = 0.55;
 const TAIL = 7;
 
 export default class FxLayer extends PIXI.Container {
+  /** Fireballs and flame bursts (the multiplier, the hero icons). */
+  readonly fire = new FireParticles();
+  /** The heroes' light shots (H1 to a wild cell, H2 to the shield). */
+  readonly light = new LightParticles();
+
+  constructor() {
+    super();
+    this.addChild(this.fire, this.light);
+  }
+
   private readonly glows = new Pool<PIXI.Sprite>(
     () => {
       const s = new PIXI.Sprite(glowTexture());

@@ -9,7 +9,8 @@
  *   money     balance moves by roundWin − cost; roundWin = min(base + free spins, maxWin × bet)
  *   drops     every drop's win = Σ its wins = Σ odd × multiplier × bet; a drop without wins ends its chain
  *   cascade   the NEXT panel is exactly what the client draws: per reel the survivors (cells not
- *             removed, plus the wild at wildFrom) fall to the bottom in order, the refills sit on top
+ *             removed, plus the wilds at wildFrom / heroWild) fall to the bottom in order, the refills sit on top
+ *   heroes    heroWild exactly when the drop paid H1 ("1"); jump exactly when it paid H2 ("2"), step +2
  *   ladder    the next drop pays with LADDER[step of the previous drop]; steps only climb; base starts at x1
  *   ids       every panel / mystery / win symbol is a known wire id (1-10, 50, 100): no export name, no rn1..rn5
  *   free      3+ scatters on the last base panel ⇔ free spins; spins = 7 + 2 × (scatters − 3); the
@@ -34,7 +35,7 @@ const post = async (path, body) => {
 function checkChain(t, drops, bet, startMult, capped) {
   let mult = startMult, total = 0;
   for (const [i, d] of drops.entries()) {
-    for (const id of [...d.panel.flat(), ...d.mystery.map((m) => m.symbol), ...d.wins.map((w) => w.symbol)]) if (!IDS.has(id)) fail(t, `drop ${i}: unknown symbol id ${id}`);
+    for (const id of [...d.panel.flat(), ...(d.mystery ?? []).map((m) => m.symbol), ...d.wins.map((w) => w.symbol)]) if (!IDS.has(id)) fail(t, `drop ${i}: unknown symbol id ${id}`);
     if (d.multiplier > topMult) topMult = d.multiplier;
     if (d.multiplier > 16) above16++;
     if (d.multiplier !== mult) fail(t, `drop ${i}: multiplier ${d.multiplier} != expected ${mult}`);
@@ -45,19 +46,26 @@ function checkChain(t, drops, bet, startMult, capped) {
     const next = drops[i + 1];
     if (!d.wins.length) { if (next) fail(t, `drop ${i}: no win but the chain goes on`); break; }
     if (!next) { if (!capped) fail(t, `drop ${i}: a winning drop ends the chain without the cap`); break; }
-    // The client's avalanche: survivors (+ wild) fall, refills on top.
+    const paid = (id) => d.wins.some((w) => w.symbol === id);
+    if (!!d.heroWild !== paid("1")) fail(t, `drop ${i}: heroWild ${JSON.stringify(d.heroWild)} but H1 paid ${paid("1")}`);
+    if (!!d.jump !== paid("2")) fail(t, `drop ${i}: jump ${d.jump} but H2 paid ${paid("2")}`);
+    const prevStep = i ? drops[i - 1].step : Math.log2(mult);
+    if (d.step !== prevStep + (d.jump ? 2 : 1)) fail(t, `drop ${i}: step ${d.step} after ${prevStep} (jump ${d.jump})`);
+    const wilds = [d.wildFrom, d.heroWild].filter(Boolean);
+    if (d.heroWild && d.wildFrom && d.heroWild.reel === d.wildFrom.reel && d.heroWild.row === d.wildFrom.row) fail(t, `drop ${i}: heroWild = wildFrom`);
+    // The client's avalanche: survivors (+ wilds) fall, refills on top.
     for (let reel = 0; reel < 5; reel++) {
       const col = d.panel[reel];
       const gone = new Set(d.removed.filter((c) => c.reel === reel).map((c) => c.row));
       const surv = [];
       for (let row = 0; row < 3; row++) {
-        if (d.wildFrom && d.wildFrom.reel === reel && d.wildFrom.row === row) surv.push("50");
+        if (wilds.some((w) => w.reel === reel && w.row === row)) surv.push("50");
         else if (!gone.has(row)) surv.push(col[row]);
       }
       const bottom = next.panel[reel].slice(3 - surv.length);
       if (JSON.stringify(bottom) !== JSON.stringify(surv)) fail(t, `drop ${i} reel ${reel}: survivors ${surv} vs next ${next.panel[reel]}`);
     }
-    if (d.wildFrom && !d.removed.some((c) => c.reel === d.wildFrom.reel && c.row === d.wildFrom.row)) fail(t, `drop ${i}: wildFrom is not a removed cell`);
+    for (const w of wilds) if (!d.removed.some((c) => c.reel === w.reel && c.row === w.row)) fail(t, `drop ${i}: wild ${JSON.stringify(w)} is not a removed cell`);
     mult = 2 ** d.step;
   }
   return { total, mult };
@@ -88,7 +96,7 @@ for (const [i, p] of plan.entries()) {
   const b = checkChain(t, base.drops, p.bet, 1, d.capped);
   if (!near(b.total, base.spinWin) && !d.capped) fail(t, `base Σ ${b.total} != spinWin ${base.spinWin}`);
   cascades += base.drops.length - 1;
-  mysteries += base.drops.reduce((s, x) => s + x.mystery.length, 0);
+  mysteries += base.drops.reduce((s, x) => s + (x.mystery?.length ?? 0), 0);
   const last = base.drops[base.drops.length - 1].panel.flat().filter((s) => s === "100").length;
   if (!!fs !== (last >= 3) && !d.capped) fail(t, `scatters ${last} vs free spins ${!!fs}`);
   if (fs) {

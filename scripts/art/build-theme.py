@@ -3,7 +3,8 @@
 import json, shutil, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("C:/Projects/SlotPipeline/projects/odyssey")
@@ -38,10 +39,17 @@ save("BG_BONUS", Image.blend(dusk, tint, 0.28), "jpg")
 # repeated so the window fits 3 gapless rows of the 438x487 symbol frames (as in the art mock).
 panel = Image.open(ART / "options/round2/panel_F_marble_gold_meander_r8.png").convert("RGBA")
 p = np.asarray(panel.convert("RGB")).astype(int)
-white = p.min(axis=2) >= 245
-black = p.max(axis=2) <= 40
+# only the white around the panel and the black window are keyed (the light marble has near-white pixels too);
+# the edge loses its anti-aliased light rim and takes the colour of the solid marble next to it (no halo)
+lab, _ = ndimage.label(p.min(axis=2) >= 235)
+white = np.isin(lab, np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) & (lab > 0)
+lab, n = ndimage.label(p.max(axis=2) <= 40)
+black = lab == 1 + np.argmax(ndimage.sum(np.ones_like(lab), lab, range(1, n + 1)))
+keep = ~ndimage.binary_dilation(ndimage.binary_opening(white | black, iterations=2), iterations=2)
 a = np.asarray(panel).copy()
-a[white | black, 3] = 0
+idx = ndimage.distance_transform_edt(~ndimage.binary_erosion(keep, iterations=2), return_distances=False, return_indices=True)
+a[..., :3] = a[idx[0], idx[1], :3]
+a[..., 3] = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)))
 panel = Image.fromarray(a)
 rows = np.where(black.mean(axis=1) > 0.5)[0]
 cols = np.where(black.mean(axis=0) > 0.5)[0]
@@ -57,6 +65,37 @@ if ext > 0:
     out.paste(panel.crop((0, mid, panel.width, panel.height)), (0, mid + ext))
     panel = out
     wy1 += ext
+
+# Round 16: the painted meander had broken keys, so its gold channels (r8 source px, between the corner studs)
+# get one clean painted period (options/round16/meander_tile.png) tiled along them; side bands use it turned
+# a quarter left so the highlights stay on the lit side.
+def meander(length, thick):
+    tile = Image.open(ART / "options/round16/meander_tile.png").convert("RGB")
+    tile = tile.resize((round(tile.width * thick * 4 / tile.height), thick * 4), Image.LANCZOS)
+    n = max(1, round(length / (tile.width / 4)))
+    row = Image.new("RGB", (tile.width * n, tile.height))
+    for k in range(n):
+        row.paste(tile, (k * tile.width, 0))
+    return row.resize((length, thick), Image.LANCZOS)
+
+def lay(strip, x0, y0):
+    w, h = strip.size
+    m = np.zeros((h, w), np.float32)
+    m[1:-1, 3:-3] = 1
+    m = ndimage.gaussian_filter(m, 1.2)[..., None]
+    pa = np.asarray(panel).astype(np.float32)
+    pa[y0:y0 + h, x0:x0 + w, :3] = pa[y0:y0 + h, x0:x0 + w, :3] * (1 - m) + np.asarray(strip, np.float32) * m
+    return Image.fromarray(pa.round().astype(np.uint8))
+
+shift = max(ext, 0)
+CH = 34                                # channel thickness
+X0, X1, Y0, Y1 = 182, 1866, 176, 1058  # from the tip of one corner stud to the next (the source is symmetric)
+horiz = meander(X1 - X0, CH)
+vert = meander(Y1 - Y0 + shift, CH).transpose(Image.ROTATE_90)
+panel = lay(horiz, X0, 91)
+panel = lay(horiz, X0, 1106 + shift)
+panel = lay(vert, 94, Y0)
+panel = lay(vert, 1921, Y0)
 bbox = panel.getbbox()
 panel = panel.crop(bbox)
 inner = [wx0 - bbox[0], wy0 - bbox[1], wx1 - bbox[0], wy1 - bbox[1]]
@@ -68,8 +107,18 @@ logo = Image.open(ART / "options/round2/logo_odyssey_beginning.png").convert("RG
 logo = logo.crop(logo.getbbox())
 save("LOGO", logo.resize((1100, round(logo.height * 1100 / logo.width)), Image.LANCZOS))
 
+# The logo's sun (FS counter backdrop): its upper half is clear of the laurel, so it is mirrored into the lower half.
+SUN_C, SUN_R = (746, 200), 170  # centre / half size in the cropped logo, source px
+sun = logo.crop((SUN_C[0] - SUN_R, SUN_C[1] - SUN_R, SUN_C[0] + SUN_R, SUN_C[1] + 1))
+lab, _ = ndimage.label(np.asarray(sun)[..., 3] > 128)
+keep = ndimage.binary_dilation(lab == lab[SUN_R - 40, SUN_R], iterations=2)
+half = np.asarray(sun).copy()
+half[..., 3] = (half[..., 3] * keep).astype(np.uint8)
+sun = Image.fromarray(np.concatenate([half, half[-2::-1]], 0))
+save("SUN", sun.crop(sun.getbbox()))
+
 # Free-spins card (intro + bonus popup) — placeholder from the scatter tile until the popup art exists.
-ship = Image.open(ART / "preview/r7_tiles/100.png").convert("RGBA")
+ship = Image.open(ART / "layers/symbols/scatter/_assembled.png").convert("RGBA")
 save("CARD_FS", ship.crop(ship.getbbox()))
 
 # Mystery cell placeholder (no chest art yet): a marble slab in the symbols' frame shape with a gold "?".
@@ -82,9 +131,49 @@ font = ImageFont.truetype(str(font_path), 330) if font_path.exists() else ImageF
 d.text((FRAME_W / 2, FRAME_H / 2 + 10), "?", font=font, fill=(214, 168, 60, 255), anchor="mm", stroke_width=8, stroke_fill=(110, 70, 20, 255))
 save("MYSTERY", m)
 
+# Hero icons (round 16): Odysseus (H1) and Athena (H2) medallions painted from the current symbols.
+# Passive = grey, dark, faded.
+for i in (1, 2):
+    icon = Image.open(ART / f"options/round16/icon_h{i}.png").convert("RGBA")
+    icon = icon.crop(icon.getbbox())
+    icon = icon.resize((256, round(icon.height * 256 / icon.width)), Image.LANCZOS)
+    save(f"ICON_H{i}", icon)
+    grey = ImageEnhance.Brightness(ImageEnhance.Color(icon).enhance(0.1)).enhance(0.55)
+    ga = np.asarray(grey).copy()
+    ga[:, :, 3] = (ga[:, :, 3] * 0.85).astype(np.uint8)
+    save(f"ICON_H{i}_OFF", Image.fromarray(ga))
+
+# Info board (round 12): a small sister of panel F for the feature tips. Only one text line now, so the plain
+# middle band is cut out (top and bottom kept, crossfaded over BLEND rows) for a shorter board.
+board = Image.open(ART / "options/round12/info_board.png").convert("RGBA")
+board = board.crop(board.getbbox())
+board = board.resize((1200, round(board.height * 1200 / board.width)), Image.LANCZOS)
+KEEP, BLEND = 88, 12
+ba = np.asarray(board).astype(np.float32)
+top, bottom = ba[:KEEP], ba[-KEEP:]
+k = np.linspace(0, 1, BLEND)[:, None, None]
+seam = top[-BLEND:] * (1 - k) + bottom[:BLEND] * k
+short = np.concatenate([top[:-BLEND], seam, bottom[BLEND:]]).round().astype(np.uint8)
+save("INFO_BOARD", Image.fromarray(short))
+
 (OUT / "theme.json").write_text(json.dumps(manifest, indent=1))
 
 for f in (SRC / "spine").glob("*.*"):
     if f.suffix in (".json", ".atlas", ".webp"):
         shutil.copy2(f, SPINE_OUT / f.name)
+
+# Dark shield variants (round 12f): the same rig with the atlas's shield region swapped. Recolours of the
+# layer keep its geometry, so they are cropped by the original layer's bbox to line up with the rig.
+SHIELD_BOX = Image.open(ART / "layers/multiplier_shield/02_shield.png").getbbox()
+atlas_text = (SRC / "spine/multiplier.atlas").read_text()
+sx, sy, sw, sh = map(int, atlas_text.split("shield\nbounds:")[1].split("\n")[0].split(","))
+for variant in ("navy", "bronze"):
+    page = Image.open(SRC / "spine/multiplier.webp").convert("RGBA")
+    face = Image.open(ART / f"options/round12/shield_{variant}.png").convert("RGBA").crop(SHIELD_BOX).resize((sw, sh), Image.LANCZOS)
+    page.paste(Image.new("RGBA", (sw, sh)), (sx, sy))
+    page.paste(face, (sx, sy))
+    stem = f"multiplier_{variant}"
+    page.save(SPINE_OUT / f"{stem}.webp", quality=90, method=6)
+    (SPINE_OUT / f"{stem}.atlas").write_text(atlas_text.replace("multiplier.webp", f"{stem}.webp", 1), newline="\n")
+    shutil.copy2(SRC / "spine/multiplier.json", SPINE_OUT / f"{stem}.json")
 print(json.dumps(manifest, indent=1))

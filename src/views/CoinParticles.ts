@@ -1,6 +1,6 @@
 /** CoinParticles — a small fountain of animated coins for the big-win tiers (ticker driven, no intervals). */
 import * as PIXI from "pixi.js";
-import { frames } from "../assets/assets";
+import { frames } from "../resources/assets";
 
 const SPREAD_X = 10;
 const LAUNCH_Y = 15;

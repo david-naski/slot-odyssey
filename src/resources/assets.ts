@@ -9,7 +9,7 @@
  *
  * Symbols and the multiplier shield stack are the animator's Spine 4.2 exports
  * (`assets/spine/`, `createSpine(key)`, as in Gannicus). Kept from the kit: the
- * control-bar atlas (`ui`), the coin atlas, the fonts and the bitmap win font.
+ * control-bar sheet (`ui`), the coin sheet (`coin`, built by `npm run atlas`), the fonts and the bitmap win font.
  *
  * Two phases: `loadLoadingAssets()` (what the loading scene draws) and
  * `loadGameAssets(progress)` (everything else, driving the loading bar).
@@ -20,7 +20,11 @@ import { Spine } from "@esotericsoftware/spine-pixi-v8";
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 const THEME = `${BASE}theme/`;
 
-/** Spine rigs: alias → file stem under assets/spine. Add `wins` / `bonus` here when T6 delivers them. */
+// `?shield=light|navy|bronze` picks the multiplier shield face (same rig, recoloured atlas).
+const SHIELD = new URLSearchParams(window.location.search).get("shield") ?? "navy";
+const SHIELD_STEMS: Record<string, string> = { light: "multiplier", navy: "multiplier_navy", bronze: "multiplier_bronze" };
+
+/** Spine rigs: alias → file stem under assets/spine. */
 const SPINE_RIGS = {
   h1: "h1",
   h2: "h2",
@@ -30,7 +34,7 @@ const SPINE_RIGS = {
   lows: "lows",
   wild: "wild",
   scatter: "scatter",
-  multiplier: "multiplier",
+  multiplier: SHIELD_STEMS[SHIELD] ?? SHIELD_STEMS.navy,
   win_big: "win_big",
   win_mega: "win_mega",
   win_epic: "win_epic",
@@ -87,8 +91,8 @@ export async function loadLoadingAssets(): Promise<void> {
 export async function loadGameAssets(onProgress?: (p: number) => void): Promise<void> {
   if (gameLoaded) return;
   const entries: { alias: string; src: string }[] = [
-    { alias: SHEETS.ui, src: `${BASE}textures/uiAtlas.json` },
-    { alias: SHEETS.coin, src: `${BASE}textures/coin/coin_atlas.json` },
+    { alias: SHEETS.ui, src: `${BASE}atlas/ui.json` },
+    { alias: SHEETS.coin, src: `${BASE}atlas/coin.json` },
     { alias: FONTS.win, src: `${BASE}fonts/winFont.xml` },
   ];
   for (const [key, stem] of Object.entries(SPINE_RIGS)) {
@@ -129,10 +133,16 @@ export function createSpine(key: SpineKey): Spine {
   return Spine.from({ skeleton: `${key}Data`, atlas: `${key}Atlas` });
 }
 
-/** Spritesheet animation frames (the coin of the win fountain). */
+/** Animation frames (the coin of the win fountain): the sheet's "<animation>_<n>" frames in number order. */
 export function frames(key: SheetKey, animation: string): Texture[] {
-  const a = sheet(key)?.animations[animation];
-  if (!a) throw new Error(`assets: animation "${animation}" not in sheet "${key}"`);
+  const textures = sheet(key)?.textures ?? {};
+  const re = new RegExp(`^${animation}_(\\d+)$`);
+  const a = Object.keys(textures)
+    .map((k) => [k, re.exec(k)?.[1]] as const)
+    .filter(([, n]) => n !== undefined)
+    .sort((x, y) => Number(x[1]) - Number(y[1]))
+    .map(([k]) => textures[k]);
+  if (!a.length) throw new Error(`assets: animation "${animation}" not in sheet "${key}"`);
   return a;
 }
 
@@ -154,6 +164,26 @@ export function glowTexture(): Texture {
     g.fillRect(0, 0, 128, 128);
     t = Texture.from(c);
     generated.set("glow", t);
+  }
+  return t;
+}
+
+/** A flame blob: a solid core with a short soft edge, so tinted flames read on light art too. Tint it. */
+export function flameTexture(): Texture {
+  let t = generated.get("flame");
+  if (!t) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.45, "rgba(255,255,255,0.85)");
+    grad.addColorStop(0.75, "rgba(255,255,255,0.3)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    t = Texture.from(c);
+    generated.set("flame", t);
   }
   return t;
 }

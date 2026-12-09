@@ -1,44 +1,38 @@
 /**
- * FreeSpinsCounterView — during free spins: "FREE SPIN 3 / 7" and the
- * feature's running win, on a lapis plate under the multiplier ladder.
+ * FreeSpinsCounterView — during free spins: the logo's sun between the hero medallions
+ * (placed on the hero icons by GameScene) with "3/7" in its disc.
  */
 import * as PIXI from "pixi.js";
 import gsap from "gsap";
-import { FONTS } from "../assets/assets";
+import { FONTS, theme } from "../resources/assets";
+
+const SUN_H = 196;
 
 export default class FreeSpinsCounterView extends PIXI.Container {
-  private readonly spins: PIXI.Text;
-  private readonly win: PIXI.Text;
+  private readonly face = new PIXI.Container();
+  private readonly count: PIXI.Text;
   private total = 0;
 
   constructor() {
     super();
-    const plate = new PIXI.Graphics()
-      .roundRect(-300, -34, 600, 68, 18)
-      .fill({ color: 0x0d0a26, alpha: 0.85 })
-      .stroke({ color: 0xd9a441, width: 3 });
-    const style = (fill: number): Partial<PIXI.TextStyleOptions> => ({
-      fontFamily: FONTS.text,
-      fontWeight: "bold",
-      fontSize: 30,
-      fill,
-      stroke: { color: 0x000000, width: 4, join: "round" },
+    const art = new PIXI.Sprite(theme("SUN"));
+    art.anchor.set(0.5);
+    art.scale.set(SUN_H / art.texture.height);
+    this.count = new PIXI.Text({
+      text: "",
+      style: { fontFamily: FONTS.text, fontWeight: "bold", fontSize: 44, fill: 0xffffff, stroke: { color: 0x5a2a00, width: 6, join: "round" } },
     });
-    this.spins = new PIXI.Text({ text: "", style: style(0xffe27a) });
-    this.spins.anchor.set(0, 0.5);
-    this.spins.x = -280;
-    this.win = new PIXI.Text({ text: "", style: style(0xffffff) });
-    this.win.anchor.set(1, 0.5);
-    this.win.x = 280;
-    this.addChild(plate, this.spins, this.win);
+    this.count.anchor.set(0.5);
+    this.face.addChild(art, this.count);
+    this.addChild(this.face);
     this.visible = false;
   }
 
   show(total: number): void {
     this.total = total;
     this.setSpin(0);
-    this.setWin("");
     this.visible = true;
+    gsap.fromTo(this.face.scale, { x: 0, y: 0 }, { x: 1, y: 1, duration: 0.5, delay: 0.3, ease: "back.out(1.8)" });
   }
 
   hide(): void {
@@ -46,11 +40,9 @@ export default class FreeSpinsCounterView extends PIXI.Container {
   }
 
   setSpin(n: number): void {
-    this.spins.text = n > 0 ? `FREE SPIN ${n} / ${this.total}` : `${this.total} FREE SPINS`;
-    gsap.fromTo(this.spins.scale, { x: 1.25, y: 1.25 }, { x: 1, y: 1, duration: 0.3, ease: "back.out(2)" });
-  }
-
-  setWin(text: string): void {
-    this.win.text = text ? `WIN ${text}` : "";
+    this.count.text = n > 0 ? `${n}/${this.total}` : String(this.total);
+    this.count.scale.set(Math.min(1, 84 / Math.max(1, this.count.width / this.count.scale.x)));
+    const k = this.count.scale.x;
+    gsap.fromTo(this.count.scale, { x: k * 1.35, y: k * 1.35 }, { x: k, y: k, duration: 0.3, ease: "back.out(2)" });
   }
 }
