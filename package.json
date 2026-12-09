@@ -1,7 +1,7 @@
 {
   "name": "slot-odyssey",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Odyssey — 5x3 / 243-ways Ancient Greece cascade slot client (Pixi v8 + gsap + Spine): cascades with a wild per cascade, doubling shield multiplier, mystery symbols, free spins, bonus bet, two bonus buys. Server-authoritative against the odyssey engine (single call).",
   "scripts": {
