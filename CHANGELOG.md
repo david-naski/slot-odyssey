@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.1.0](https://github.com/david-naski/slot-odyssey/compare/v1.0.0...v1.1.0) (2026-12-14)
+
+
+### Features
+
+* keep a bought feature selected until turned off (slot-kit 0.6.0) ([c38bc4d](https://github.com/david-naski/slot-odyssey/commit/c38bc4d1b5aecc40ee61ea1ef798c08e7fe69636))
+
 # 1.0.0 (2026-12-09)
 
 
