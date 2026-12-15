@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/david-naski/slot-odyssey/compare/v1.1.0...v1.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* random guest player when the URL has no playerId ([7e21fbb](https://github.com/david-naski/slot-odyssey/commit/7e21fbbc6c4584df5df5065e54c520d01f7159b9))
+
 # [1.1.0](https://github.com/david-naski/slot-odyssey/compare/v1.0.0...v1.1.0) (2026-12-14)
 
 
